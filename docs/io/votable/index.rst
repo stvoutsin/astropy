@@ -233,6 +233,31 @@ The serialization format can be selected in two ways:
 
         votable.to_xml("new_votable.xml", tabledata_format="binary")
 
+.. _votable_voparquet:
+
+Reading VOParquet Files
+-----------------------
+
+A VOParquet file is a Parquet file with a VOTable in its metadata that describes
+the columns, as defined in the IVOA Note `Parquet in the VO
+<https://www.ivoa.net/documents/Notes/VOParquet/20250116/NOTE-voparquet-1.0-20250116.html>`__.
+This is different from the ``PARQUET`` serialization above, where the VOTable
+XML points to an external Parquet file. `~astropy.io.votable.parse_voparquet`
+reads a VOParquet file into a `~astropy.io.votable.tree.VOTableFile`, the same
+as `~astropy.io.votable.parse` does for an XML file::
+
+  from astropy.io.votable import parse_voparquet
+  votable = parse_voparquet("results.parquet")
+  table = votable.get_first_table()
+
+The whole VOTable is kept, including any ``INFO`` and ``RESOURCE`` elements,
+and the Parquet data is read into the ``array`` of the first ``TABLE``.
+``FIELD`` elements are matched to Parquet columns by position, and a
+`ValueError` is raised if they do not match. Reading requires
+`pyarrow <https://arrow.apache.org/docs/python/>`_.
+
+Use `~astropy.io.votable.is_voparquet` to check whether a file is VOParquet.
+
 Converting to/from an `astropy.table.Table`
 -------------------------------------------
 

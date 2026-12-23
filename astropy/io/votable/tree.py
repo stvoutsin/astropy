@@ -27,6 +27,7 @@ from astropy.utils.xml.writer import XMLWriter
 
 from . import converters, util, xmlutil
 from . import ucd as ucd_mod
+from ._arrow import column_to_numpy, field_matches
 from .exceptions import (
     E06,
     E08,
@@ -3417,6 +3418,36 @@ class TableElement(
             warn_or_raise(W56, W56, (), self._config, self._pos)
 
         return array
+
+    def _parse_arrow(self, arrow_table):
+        """
+        Fill the array from a `pyarrow.Table` that has one column for each
+        FIELD, in the same order.
+        """
+        fields = self.all_fields
+        if len(fields) != arrow_table.num_columns:
+            raise ValueError(
+                f"TABLE has {len(fields)} FIELDs but the Parquet data has "
+                f"{arrow_table.num_columns} columns"
+            )
+        for field, column in zip(fields, arrow_table.schema):
+            if not field_matches(field, column.type):
+                raise ValueError(
+                    f"FIELD '{field.name}' does not match its Parquet column, "
+                    f"which has type {column.type}"
+                )
+
+        self._nrows = arrow_table.num_rows
+        self.create_arrays(nrows=self._nrows, config=self._config)
+        array = self.array
+
+        for name, field, column in zip(array.dtype.names, fields, arrow_table.columns):
+            try:
+                data, mask = column_to_numpy(column, field)
+            except TypeError as err:
+                raise TypeError(f"FIELD '{field.name}': {err}") from err
+            array[name] = data
+            array.mask[name] = mask
 
     def to_xml(self, w, **kwargs):
         specified_format = kwargs.get("tabledata_format")
